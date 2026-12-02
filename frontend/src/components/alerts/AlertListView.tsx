@@ -15,6 +15,7 @@ import { fetchClusters, deleteSilence } from '@/api/client'
 import { formatSilenceDuration, getFilterableLabels, partitionLabelsForDisplay, silenceableAlerts } from '@/lib/alertUtils'
 import { renderTextWithLinks } from '@/lib/linkUtils'
 import { useSettingsStore, RESOLVED_PAGE_SIZE_OPTIONS } from '@/store/useSettingsStore'
+import { resolvedPagination as resolvedPaginationState } from '@/lib/resolvedPagination'
 import type { LabelDisplayConfig } from '@/lib/settingsUtils'
 import { useUIStore } from '@/store/uiStore'
 import { useLoginGuard } from '@/hooks/useLoginGuard'
@@ -34,6 +35,7 @@ interface AlertListViewProps {
     page: number
     pageSize: 10 | 25 | 50 | 100
     total: number
+    totalExact: boolean
     isFetching: boolean
     onPageChange: (page: number) => void
     onPageSizeChange: (size: 10 | 25 | 50 | 100) => void
@@ -396,11 +398,11 @@ export function AlertListView({
   // ── Resolved mode: flat paginated list sorted by endsAt desc ───────────────
   if (resolvedMode) {
     if (!resolvedPagination) return <EmptyState />
-    const { page: safePage, pageSize: resolvedPageSize, total: totalAlerts, isFetching,
+    const { page: safePage, pageSize: resolvedPageSize, total: totalAlerts, totalExact, isFetching,
       onPageChange, onPageSizeChange } = resolvedPagination
-    const totalPages = Math.max(1, Math.ceil(totalAlerts / resolvedPageSize))
-    const startIdx = (safePage - 1) * resolvedPageSize
-    const endIdx = Math.min(startIdx + alerts.length, totalAlerts)
+    const { totalPages, countLabel, canGoNext, canGoLast, showNavigation } = resolvedPaginationState({
+      page: safePage, pageSize: resolvedPageSize, alertsOnPage: alerts.length, total: totalAlerts, totalExact,
+    })
     const pageAlerts = alerts
     const pageWindow = buildPageWindow(safePage, totalPages)
 
@@ -450,7 +452,7 @@ export function AlertListView({
         <button
           type="button"
           onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
-          disabled={safePage === totalPages || isFetching}
+          disabled={!canGoNext || isFetching}
           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
           aria-label="Next page"
         >
@@ -459,7 +461,7 @@ export function AlertListView({
         <button
           type="button"
           onClick={() => onPageChange(totalPages)}
-          disabled={safePage === totalPages || isFetching}
+          disabled={!canGoLast || isFetching}
           className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent"
           aria-label="Last page"
         >
@@ -475,9 +477,9 @@ export function AlertListView({
           data-testid="resolved-pagination-top"
           className="mb-3 flex flex-col items-end gap-2 px-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-5"
         >
-          {totalAlerts > 0 && (
+          {countLabel && (
             <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-              {startIdx + 1}–{endIdx} of {totalAlerts}
+              {countLabel}
             </span>
           )}
           <div data-testid="resolved-page-size" className="flex items-center gap-2">
@@ -500,7 +502,7 @@ export function AlertListView({
               ))}
             </div>
           </div>
-          {totalAlerts > 0 && pageNavButtons('Resolved alert pages')}
+          {showNavigation && pageNavButtons('Resolved alert pages')}
         </div>
 
         {pageAlerts.length === 0 ? <EmptyState /> : <div
@@ -535,14 +537,16 @@ export function AlertListView({
         </div>}
 
         {/* ── Bottom: page navigator + count ── */}
-        {totalAlerts > 0 && (
+        {showNavigation && (
           <div
             data-testid="resolved-pagination-bottom"
             className="mt-4 flex flex-col items-end gap-2 border-t border-border/60 px-1 pt-3 sm:flex-row sm:items-center sm:justify-end sm:gap-3"
           >
-            <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-              {startIdx + 1}–{endIdx} of {totalAlerts}
-            </span>
+            {countLabel && (
+              <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                {countLabel}
+              </span>
+            )}
             {pageNavButtons('Resolved alert pages footer')}
           </div>
         )}

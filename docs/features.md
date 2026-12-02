@@ -198,6 +198,8 @@ to the complete stored history rather than only the visible page.
 
 Alerts are displayed as a flat list in stable newest-event-first order. A right-aligned, grouped **page browser** at the top and bottom allows navigation through large result sets without crowding the alert list; on narrow screens its controls wrap into stacked rows. The **per-page selector** (10 / 25 / 50 / 100) sits to the left of the page browser and is persisted in localStorage so your preference is remembered across sessions. Opening a resolved alert that is not on the current page performs one small fingerprint lookup instead of loading the full history.
 
+With a search or filter active on a large history, Jarvis stops counting once it knows there is a next page, so the count reads as a lower bound (for example `1–25 of 1834+`) and **Last page** is unavailable — the page numbers reach as far as matches are known; step forward with **Next page** to go further. A very selective filter whose matches are buried deep in the history may stop searching early to keep the page responsive — a note below the list says so, and narrowing the filters searches further back.
+
 **What is stored per alert:**
 - First seen timestamp (when it first fired, ever)
 - Last seen timestamp (most recent firing)

@@ -128,6 +128,9 @@ func TestResolvedReads_PostgresWriteNoTempFiles(t *testing.T) {
 		reads = append(reads, read{name + ": page", rowsSQL + " LIMIT ? OFFSET ?", append(rowsArgs, 25, 0)})
 		countSQL, countArgs := resolvedCountSQL(pageQuery)
 		reads = append(reads, read{name + ": total", countSQL, countArgs})
+		chunkSQL, chunkArgs := resolvedChunkSQL(pageQuery, true,
+			time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC).Add(4500*time.Second), 1<<40, 500)
+		reads = append(reads, read{name + ": filtered chunk", chunkSQL, chunkArgs})
 	}
 	// The seed read has no LIMIT and sorts what its window returns, so only
 	// a window with a handful of episodes fits this work_mem. What matters
@@ -181,6 +184,13 @@ func TestResolvedPage_SQLiteReadsThroughEpisodeIndexes(t *testing.T) {
 	}
 	if strings.Contains(plan, "TEMP B-TREE") {
 		t.Errorf("page plan sorts or groups in a temp b-tree:\n%s", plan)
+	}
+
+	chunkSQL, chunkArgs := resolvedChunkSQL(ResolvedPageQuery{}, true,
+		time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC).Add(100*time.Second), 1<<40, 500)
+	plan = sqliteQueryPlan(t, rec.store, chunkSQL, chunkArgs...)
+	if !strings.Contains(plan, "idx_alert_events_resolved_recorded") || strings.Contains(plan, "TEMP B-TREE") {
+		t.Errorf("filtered chunk plan does not read idx_alert_events_resolved_recorded in order:\n%s", plan)
 	}
 
 	countSQL, countArgs := resolvedCountSQL(ResolvedPageQuery{})
