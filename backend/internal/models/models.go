@@ -37,9 +37,16 @@ type EnrichedAlert struct {
 }
 
 type ResolvedAlertsPage struct {
-	Alerts          []EnrichedAlert `json:"alerts"`
-	Total           int64           `json:"total"`
-	InvalidMatchers []int           `json:"invalidMatchers"`
+	Alerts []EnrichedAlert `json:"alerts"`
+	// Total is exact when TotalExact is true. A filtered page stops counting
+	// once a next page is known and its count budget is spent; Total is then
+	// a lower bound.
+	Total      int64 `json:"total"`
+	TotalExact bool  `json:"totalExact"`
+	// SearchLimited reports that a filtered scan hit its time budget before
+	// filling the page, so older matches may be missing.
+	SearchLimited   bool  `json:"searchLimited"`
+	InvalidMatchers []int `json:"invalidMatchers"`
 }
 
 // ── Silence ──────────────────────────────────────────────────────────────────

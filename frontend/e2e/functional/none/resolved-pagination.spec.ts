@@ -66,3 +66,30 @@ test('a selected resolved alert outside the current page is fetched by fingerpri
   expect(detailRequests[0].searchParams.has('limit')).toBe(false)
   expect(detailRequests[0].searchParams.has('offset')).toBe(false)
 })
+
+test('a filtered resolved page with an early-stopped count shows a lower bound and a search hint', async ({ page, jarvis }) => {
+  await dismissNoAuthNotice(page)
+  await jarvis.seedResolved(Array.from({ length: 30 }, (_, index) => ({
+    fingerprint: (index + 0x100).toString(16).padStart(16, '0'),
+    alertname: `BoundedResolved${String(index + 1).padStart(2, '0')}`,
+    cluster: 'e2e',
+    labels: { alertname: `BoundedResolved${String(index + 1).padStart(2, '0')}`, severity: 'warning' },
+    startsAt: new Date(Date.UTC(2026, 0, 2, 0, index)).toISOString(),
+    resolvedAt: new Date(Date.UTC(2026, 0, 2, 1, index)).toISOString(),
+  })))
+
+  // Stand in for a large history: the server stopped counting after 26
+  // matches and its scan budget ran out.
+  await page.route(/\/api\/v1\/alerts\/resolved(?:\?|$)/, async (route) => {
+    if (new URL(route.request().url()).searchParams.get('fingerprint')) return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, total: 26, totalExact: false, searchLimited: true } })
+  })
+
+  await page.goto('/?state=resolved')
+  await expect(page.getByText('1–25 of 26+').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Last page' }).first()).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Next page' }).first()).toBeEnabled()
+  await expect(page.getByTestId('resolved-search-limited')).toBeVisible()
+})

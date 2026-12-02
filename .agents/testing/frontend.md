@@ -119,6 +119,7 @@ to `src/lib/**` only:
   unchanged, and `hasAlertViewParams` for each of `state`/`q`/`matchers`/`filter`/
   `alert` vs. an empty query or `settings=open` alone.
 - `frontend/src/lib/alertLink.test.ts` — `buildAlertShareUrl`: only `state` + `alert` in the link, alert identity round-trips (incl. cluster names needing escaping), resolved → `state=resolved`, suppressed/unprocessed → `active`, sub-path deployments.
+- `frontend/src/lib/resolvedPagination.test.ts` — `resolvedPagination`: count label with and without the `+` lower-bound marker, Next/Last availability for exact and lower-bound totals, no label without results.
 - `frontend/src/lib/filterUrl.test.ts` — `?filter=` URL serialization in
   Alertmanager matcher syntax: `formatMatchers` (all six operators, bare
   pseudo-label names, quoted/escaped values and reserved-char names),
