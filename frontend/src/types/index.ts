@@ -173,7 +173,11 @@ export interface AlertGroup {
 
 export interface ResolvedAlertsPage {
   alerts: EnrichedAlert[]
+  /** Exact when totalExact; otherwise a lower bound (a filtered read stopped counting early). */
   total: number
+  totalExact: boolean
+  /** A filtered read hit its time budget before filling the page; older matches may be missing. */
+  searchLimited: boolean
   invalidMatchers: number[]
 }
 
