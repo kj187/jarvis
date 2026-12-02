@@ -159,12 +159,15 @@ export function AlertsPage() {
   } = resolvedQuery
   const resolvedAlerts = resolvedResult?.alerts ?? []
   const resolvedTotal = resolvedResult?.total ?? 0
+  const resolvedTotalExact = resolvedResult?.totalExact ?? true
+  const resolvedSearchLimited = Boolean(resolvedResult?.searchLimited)
   const displayedResolvedPage = resolvedResult
     ? Math.floor(resolvedResult.requestedOffset / resolvedPageSize) + 1
     : resolvedPage
   const resolvedTotalPages = Math.max(1, Math.ceil(resolvedTotal / resolvedPageSize))
+  // Only an exact total proves a page past the end; a lower bound does not.
   const resolvedPageInvalid = Boolean(
-    resolvedResult && !resolvedPageTransition && displayedResolvedPage > resolvedTotalPages,
+    resolvedResult && resolvedTotalExact && !resolvedPageTransition && displayedResolvedPage > resolvedTotalPages,
   )
   const correctedResolvedSignature = useRef<string | null>(null)
   const [resolvedHistoryChangedSignature, setResolvedHistoryChangedSignature] = useState<string | null>(null)
@@ -482,6 +485,7 @@ export function AlertsPage() {
               page: displayedResolvedPage,
               pageSize: resolvedPageSize,
               total: resolvedTotal,
+              totalExact: resolvedTotalExact,
               isFetching: resolvedFetching || resolvedPageTransition,
               onPageChange: (page) => setResolvedNavigation({ page, signature: resolvedSignature }),
               onPageSizeChange: (size) => updateSettings({ resolvedPageSize: size }),
@@ -500,6 +504,12 @@ export function AlertsPage() {
           >
             Retry
           </button>
+        </div>
+      )}
+
+      {isResolvedMode && resolvedSearchLimited && (
+        <div className="px-4 text-sm text-muted-foreground" role="status" data-testid="resolved-search-limited">
+          Search stopped early to stay responsive — older matching alerts may be missing. Narrow the filters to search further back.
         </div>
       )}
 

@@ -4,6 +4,25 @@ Alert episodes, resolves, occurrence counts, claims across replicas, leader/foll
 
 ---
 
+## Resolved page showed "Failed to load resolved alerts." only while filters were active
+
+**Symptom**: the unfiltered Resolved page loaded; adding label matchers or a
+search on a large history turned it into a 500 after ~10s. Paging did not help.
+
+**Cause**: the filtered path cannot push RE2 matchers into SQL, so it read
+every resolved episode in Go to compute an exact `total` — the page size only
+bounded the response, not the scan (`BenchmarkMemoryResolvedPageFiltered`:
+~555 ms per page at 100k rows on an M4, more on a pod), and
+the 10s request context expired.
+
+**Rule**: a filtered resolved read scans in keyset chunks and stops early —
+`total` becomes a lower bound (`totalExact`), and a sparse filter returns a
+partial page with `searchLimited` instead of an error
+(`scanFilteredResolvedPage` in `internal/history/store_resolved.go`). Never
+reintroduce an exact count that needs the whole history.
+
+---
+
 ## One browser tab on the Resolved page kept a small PostgreSQL instance writing temp files — and an RDS burst-balance alert pointed at the wrong disk
 
 **Symptom**: `EBSByteBalance%` of a `db.t4g.micro` RDS instance drained

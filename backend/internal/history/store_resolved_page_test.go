@@ -228,3 +228,197 @@ func TestGetResolvedPage_CancelReleasesSQLiteConnection(t *testing.T) {
 		t.Fatalf("reuse SQLite connection after cancellation: %v", err)
 	}
 }
+
+func withResolvedScanChunkSize(t *testing.T, size int) {
+	t.Helper()
+	previous := resolvedScanChunkSize
+	resolvedScanChunkSize = size
+	t.Cleanup(func() { resolvedScanChunkSize = previous })
+}
+
+// seedResolvedTiedPage seeds 60 resolved alerts in blocks of ten that share a
+// recorded_at, so chunk boundaries fall inside a timestamp tie.
+func seedResolvedTiedPage(t *testing.T, store *Store) {
+	t.Helper()
+	seedResolvedTiedPageAt(t, store, time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC))
+}
+
+func seedResolvedTiedPageAt(t *testing.T, store *Store, now time.Time) {
+	t.Helper()
+	for i := 1; i <= 60; i++ {
+		seedResolvedPageAlert(t, store, fmt.Sprintf("%016x", i), "cluster-a",
+			[]string{"critical", "warning"}[i%2], now.Add(time.Duration(i/10)*time.Second))
+	}
+}
+
+func assertFilteredChunksMatchFastPath(t *testing.T, store *Store) {
+	t.Helper()
+	unfiltered, err := store.GetResolvedPage(context.Background(), ResolvedPageQuery{Limit: 100})
+	if err != nil {
+		t.Fatalf("unfiltered page: %v", err)
+	}
+	// "warning" keeps every other row; the search keeps all of them, so a
+	// cursor row that is skipped or repeated at a chunk boundary shows up
+	// whatever its severity.
+	for _, filter := range []struct {
+		name  string
+		query ResolvedPageQuery
+		keep  func(models.EnrichedAlert) bool
+	}{
+		{"severity", ResolvedPageQuery{Severity: "warning"}, func(a models.EnrichedAlert) bool { return a.Labels["severity"] == "warning" }},
+		{"search", ResolvedPageQuery{Search: "PageAlert"}, func(models.EnrichedAlert) bool { return true }},
+	} {
+		want := make([]string, 0, 60)
+		for _, alert := range unfiltered.Alerts {
+			if filter.keep(alert) {
+				want = append(want, alert.Fingerprint)
+			}
+		}
+		got := make([]string, 0, 60)
+		for offset := 0; offset < len(want)+10; offset += 10 {
+			query := filter.query
+			query.Limit, query.Offset, query.CountBudget, query.ScanBudget = 10, offset, time.Hour, time.Hour
+			page, err := store.GetResolvedPage(context.Background(), query)
+			if err != nil {
+				t.Fatalf("%s page at %d: %v", filter.name, offset, err)
+			}
+			if page.Total != int64(len(want)) || !page.TotalExact || page.SearchLimited {
+				t.Fatalf("%s page at %d: total %d exact %v limited %v, want %d/true/false",
+					filter.name, offset, page.Total, page.TotalExact, page.SearchLimited, len(want))
+			}
+			for _, alert := range page.Alerts {
+				got = append(got, alert.Fingerprint)
+			}
+		}
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("%s: chunked filtered order\n got %v\nwant %v", filter.name, got, want)
+		}
+	}
+}
+
+func TestGetResolvedPage_FilteredChunksKeepOrderAcrossTies(t *testing.T) {
+	withResolvedScanChunkSize(t, 7)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPage(t, rec.store)
+	assertFilteredChunksMatchFastPath(t, rec.store)
+}
+
+func TestGetResolvedPage_FilteredChunksKeepOrderAcrossTies_Postgres(t *testing.T) {
+	withResolvedScanChunkSize(t, 7)
+	store := newTestPostgresStores(t, 1)[0]
+	seedResolvedTiedPage(t, store)
+	assertFilteredChunksMatchFastPath(t, store)
+}
+
+func TestGetResolvedPage_UnfilteredTotalIsExact(t *testing.T) {
+	rec, _ := newTestRecorder(t)
+	seedResolvedPageAlert(t, rec.store, "0000000000000301", "cluster-a", "critical", time.Now().UTC())
+	page, err := rec.store.GetResolvedPage(context.Background(), ResolvedPageQuery{Limit: 10})
+	if err != nil {
+		t.Fatalf("GetResolvedPage: %v", err)
+	}
+	if page.Total != 1 || !page.TotalExact || page.SearchLimited {
+		t.Fatalf("page = total %d exact %v limited %v", page.Total, page.TotalExact, page.SearchLimited)
+	}
+}
+
+func TestGetResolvedPage_FilteredStopsCountingOnceNextPageIsKnown(t *testing.T) {
+	withResolvedScanChunkSize(t, 5)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPage(t, rec.store)
+
+	page, err := rec.store.GetResolvedPage(context.Background(), ResolvedPageQuery{
+		Limit: 10, Search: "PageAlert", CountBudget: time.Nanosecond, ScanBudget: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("GetResolvedPage: %v", err)
+	}
+	// Chunks of five: the third chunk is the first to prove an eleventh match.
+	if page.Total != 15 || page.TotalExact || page.SearchLimited || len(page.Alerts) != 10 {
+		t.Fatalf("page = total %d exact %v limited %v len %d, want 15/false/false/10",
+			page.Total, page.TotalExact, page.SearchLimited, len(page.Alerts))
+	}
+}
+
+func TestGetResolvedPage_FilteredScanBudgetReturnsPartialResult(t *testing.T) {
+	withResolvedScanChunkSize(t, 5)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPage(t, rec.store)
+
+	page, err := rec.store.GetResolvedPage(context.Background(), ResolvedPageQuery{
+		Limit:       10,
+		Matchers:    []alertfilter.Matcher{{Name: "instance", Operator: "=", Value: "node-0000000000000001"}},
+		CountBudget: time.Nanosecond,
+		ScanBudget:  time.Nanosecond,
+	})
+	if err != nil {
+		t.Fatalf("GetResolvedPage: %v", err)
+	}
+	if page.Total != 0 || page.TotalExact || !page.SearchLimited || len(page.Alerts) != 0 {
+		t.Fatalf("page = total %d exact %v limited %v len %d, want 0/false/true/0",
+			page.Total, page.TotalExact, page.SearchLimited, len(page.Alerts))
+	}
+}
+
+// Production writes time.Now().UTC() with nanoseconds; the keyset cursor must
+// round-trip such a recorded_at exactly or a tie straddling a chunk boundary
+// is skipped or repeated.
+func TestGetResolvedPage_FilteredChunksKeepOrderAcrossSubSecondTies(t *testing.T) {
+	withResolvedScanChunkSize(t, 7)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPageAt(t, rec.store, time.Date(2026, 9, 17, 10, 0, 0, 123456789, time.UTC))
+	assertFilteredChunksMatchFastPath(t, rec.store)
+}
+
+func TestGetResolvedPage_FilteredChunksKeepOrderAcrossSubSecondTies_Postgres(t *testing.T) {
+	withResolvedScanChunkSize(t, 7)
+	store := newTestPostgresStores(t, 1)[0]
+	seedResolvedTiedPageAt(t, store, time.Date(2026, 9, 17, 10, 0, 0, 123456789, time.UTC))
+	assertFilteredChunksMatchFastPath(t, store)
+}
+
+func TestGetResolvedPage_FilteredCancelReleasesSQLiteConnection(t *testing.T) {
+	withResolvedScanChunkSize(t, 5)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPage(t, rec.store)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := rec.store.GetResolvedPage(ctx, ResolvedPageQuery{Limit: 10, Search: "PageAlert"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("filtered GetResolvedPage error = %v, want context.Canceled", err)
+	}
+	reuseCtx, reuseCancel := context.WithTimeout(context.Background(), time.Second)
+	defer reuseCancel()
+	if _, err := rec.store.exec(reuseCtx, `SELECT 1`); err != nil {
+		t.Fatalf("reuse SQLite connection after cancellation: %v", err)
+	}
+}
+
+func TestGetResolvedPage_FilteredScanBudgetPartialAndPastEndPages(t *testing.T) {
+	withResolvedScanChunkSize(t, 5)
+	rec, _ := newTestRecorder(t)
+	seedResolvedTiedPage(t, rec.store)
+
+	for _, tc := range []struct {
+		name    string
+		offset  int
+		wantLen int
+	}{
+		{name: "partial first page", offset: 0, wantLen: 5},
+		{name: "offset past the matches found so far", offset: 20, wantLen: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page, err := rec.store.GetResolvedPage(context.Background(), ResolvedPageQuery{
+				Limit: 10, Offset: tc.offset, Search: "PageAlert",
+				CountBudget: time.Nanosecond, ScanBudget: time.Nanosecond,
+			})
+			if err != nil {
+				t.Fatalf("GetResolvedPage: %v", err)
+			}
+			if page.Total != 5 || page.TotalExact || !page.SearchLimited || len(page.Alerts) != tc.wantLen {
+				t.Fatalf("page = total %d exact %v limited %v len %d, want 5/false/true/%d",
+					page.Total, page.TotalExact, page.SearchLimited, len(page.Alerts), tc.wantLen)
+			}
+		})
+	}
+}

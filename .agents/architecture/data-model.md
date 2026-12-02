@@ -16,7 +16,7 @@ Workflow Rules #2).
 | Type (in `models.go`) | Role / non-obvious facts |
 |---|---|
 | `EnrichedAlert`, `AlertStatus`, `Receiver` | The alert as served to the browser. `Status.State`: `active` \| `suppressed` \| `unprocessed` \| `resolved`. `ActiveClaim` is set from the claim store, `SeenOn` lists the HA members that reported the fingerprint (omitted for single-member clusters). |
-| `ResolvedAlertsPage` | Response of the bounded resolved-history read: `alerts`, `total`, `invalidMatchers` (indices of regexes that did not compile) |
+| `ResolvedAlertsPage` | Response of the bounded resolved-history read: `alerts`, `total` (a lower bound when `totalExact` is false), `totalExact`, `searchLimited` (a filtered scan hit its time budget; older matches may be missing), `invalidMatchers` (indices of regexes that did not compile) |
 | `Silence`, `SilenceMatcher`, `SilenceStatus` | Alertmanager silence plus `ClusterName`/`AlertmanagerURL`. `Status.State`: `active` \| `pending` \| `expired` |
 | `AlertEvent` (+ `EventStatus*`) | One status change. `Status`: `firing` (appeared or active again after a silence) \| `suppressed` (silenced/inhibited) \| `expired` (silence expired/deleted, alert active again) \| `resolved` (gone from the AM API). `EndsAt` is `nil` while firing; `Annotations` is a JSON string. |
 | `AlertStats` | Per-fingerprint counters (`OccurrenceCount`, first/last seen, last fired/resolved) |
