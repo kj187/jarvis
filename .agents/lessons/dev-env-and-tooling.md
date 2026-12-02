@@ -121,6 +121,8 @@ module as affected and every call as reaching it. No v4 release can fix that.
 fix exists and Jarvis provably never takes the affected path, add a justified
 entry to `backend/.govulncheck-ignore` (`scripts/check-govulncheck.sh`) and
 remove it when the fix becomes usable; never drop govulncheck from CI.
+**Resolution**: In December 2026 the advisories gained a v4 symbol list, the
+two entries stopped matching (the check warned) and were removed.
 
 ---
 
