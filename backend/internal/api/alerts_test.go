@@ -528,6 +528,9 @@ func TestGetResolvedAlertsPage(t *testing.T) {
 	if page.Total != 1 || len(page.Alerts) != 1 || page.Alerts[0].Labels["severity"] != "critical" {
 		t.Fatalf("page = %#v", page)
 	}
+	if !page.TotalExact || page.SearchLimited {
+		t.Fatalf("totalExact/searchLimited = %v/%v, want true/false", page.TotalExact, page.SearchLimited)
+	}
 	if page.InvalidMatchers == nil {
 		t.Fatal("invalidMatchers = nil, want []")
 	}

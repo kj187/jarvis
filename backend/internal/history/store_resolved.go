@@ -29,6 +29,35 @@ type ResolvedPageQuery struct {
 	Fingerprint string
 	Matchers    []alertfilter.Matcher
 	Now         time.Time
+	// CountBudget and ScanBudget bound a filtered read; zero selects
+	// defaultResolvedCountBudget and defaultResolvedScanBudget.
+	CountBudget time.Duration
+	ScanBudget  time.Duration
+}
+
+const (
+	// defaultResolvedCountBudget is how long a filtered read keeps counting
+	// matches once the page is full and a next page is known.
+	defaultResolvedCountBudget = 500 * time.Millisecond
+	// defaultResolvedScanBudget caps a filtered read that has not yet filled
+	// its page; it stays well below the API's resolvedReadTimeout so a sparse
+	// filter returns a partial page instead of an error.
+	defaultResolvedScanBudget = 5 * time.Second
+)
+
+// resolvedScanChunkSize is how many episodes one keyset chunk of a filtered
+// read fetches; the budgets are checked between chunks. A variable for tests.
+var resolvedScanChunkSize = 500
+
+func (q ResolvedPageQuery) budgets() (count, scan time.Duration) {
+	count, scan = q.CountBudget, q.ScanBudget
+	if count <= 0 {
+		count = defaultResolvedCountBudget
+	}
+	if scan <= 0 {
+		scan = defaultResolvedScanBudget
+	}
+	return count, scan
 }
 
 type resolvedAlertScanner interface {
@@ -204,6 +233,28 @@ func resolvedRowsSQL(query ResolvedPageQuery) (string, []interface{}) {
 		ORDER BY e.recorded_at DESC, e.id DESC`, args
 }
 
+// resolvedChunkSQL returns one keyset chunk of the filtered Resolved page
+// scan, in resolvedRowsSQL order and starting after (afterRecordedAt, afterID)
+// when hasCursor. Each chunk is a short, fully read query, so stopping early
+// never leaves an open result set to drain. The leading recorded_at range keeps
+// idx_alert_events_resolved_recorded usable on both dialects.
+func resolvedChunkSQL(query ResolvedPageQuery, hasCursor bool, afterRecordedAt time.Time, afterID int64, size int) (string, []interface{}) {
+	filter, args := resolvedEpisodeFilter(query)
+	if hasCursor {
+		filter += " AND e.recorded_at <= ? AND (e.recorded_at < ? OR e.id < ?)"
+		args = append(args, afterRecordedAt, afterRecordedAt, afterID)
+	}
+	args = append(args, size)
+	return `
+		SELECT e.id, e.fingerprint, e.cluster_name, e.alertmanager_url, e.starts_at,
+		       e.recorded_at, e.annotations, f.labels
+		FROM alert_events e
+		JOIN alert_fingerprints f ON f.fingerprint = e.fingerprint
+		WHERE ` + latestResolvedCondition + filter + `
+		ORDER BY e.recorded_at DESC, e.id DESC
+		LIMIT ?`, args
+}
+
 // resolvedCountSQL counts the same rows resolvedRowsSQL returns, with the
 // same condition: one index probe per resolved event. A single GROUP BY pass
 // over idx_alert_events_episode is several times faster while the visibility
@@ -253,23 +304,60 @@ func (s *Store) GetResolvedPage(ctx context.Context, query ResolvedPageQuery) (m
 		if err := s.queryRowOn(tx, ctx, countSQL, countArgs...).Scan(&result.Total); err != nil {
 			return result, fmt.Errorf("count resolved page: %w", err)
 		}
+		result.TotalExact = true
 	} else {
-		compiled, invalid := alertfilter.Compile(query.Matchers)
-		result.InvalidMatchers = invalid
-		now := query.Now
-		if now.IsZero() {
-			now = time.Now().UTC().Truncate(time.Millisecond)
+		if err := s.scanFilteredResolvedPage(ctx, tx, query, &result); err != nil {
+			return result, err
 		}
-		rows, err := s.queryOn(tx, ctx, selectRows, args...)
+	}
+	if query.Fingerprint != "" && result.Total > 1 {
+		result.Total = 1
+	}
+	if err := tx.Commit(); err != nil {
+		return result, fmt.Errorf("commit resolved page read: %w", err)
+	}
+	return result, nil
+}
+
+// scanFilteredResolvedPage applies the server-side filter to the resolved
+// episodes newest first, in keyset chunks. It stops early instead of reading
+// the whole history: once the page is full, a next page is known and the
+// count budget is spent (Total becomes a lower bound), or when the scan budget
+// runs out (SearchLimited: older matches may be missing).
+func (s *Store) scanFilteredResolvedPage(ctx context.Context, tx *sql.Tx, query ResolvedPageQuery, result *models.ResolvedAlertsPage) error {
+	compiled, invalid := alertfilter.Compile(query.Matchers)
+	result.InvalidMatchers = invalid
+	now := query.Now
+	if now.IsZero() {
+		now = time.Now().UTC().Truncate(time.Millisecond)
+	}
+	countBudget, scanBudget := query.budgets()
+	pageEnd := int64(query.Offset) + int64(query.Limit)
+	chunkSize := resolvedScanChunkSize
+	started := time.Now()
+
+	var cursorRecordedAt time.Time
+	var cursorID int64
+	hasCursor := false
+	for {
+		chunkSQL, args := resolvedChunkSQL(query, hasCursor, cursorRecordedAt, cursorID, chunkSize)
+		rows, err := s.queryOn(tx, ctx, chunkSQL, args...)
 		if err != nil {
-			return result, fmt.Errorf("query filtered resolved page: %w", err)
+			return fmt.Errorf("query filtered resolved page: %w", err)
 		}
-		defer func() { _ = rows.Close() }()
+		read := 0
 		for rows.Next() {
-			row, scanErr := scanResolvedAlertRow(rows)
-			if scanErr != nil {
-				return result, scanErr
+			var id int64
+			var row resolvedAlertRow
+			if err := rows.Scan(
+				&id, &row.fingerprint, &row.clusterName, &row.alertmanagerURL,
+				&row.startsAt, &row.resolvedAt, &row.annotationsJSON, &row.labelsJSON,
+			); err != nil {
+				_ = rows.Close()
+				return fmt.Errorf("scan resolved alert: %w", err)
 			}
+			read++
+			hasCursor, cursorRecordedAt, cursorID = true, row.resolvedAt.UTC(), id
 			alert := resolvedAlertFromRow(row, false)
 			if query.Severity != "" && alert.Labels["severity"] != query.Severity {
 				continue
@@ -281,22 +369,30 @@ func (s *Store) GetResolvedPage(ctx context.Context, query ResolvedPageQuery) (m
 				continue
 			}
 			if result.Total >= int64(query.Offset) && len(result.Alerts) < query.Limit {
-				alert = resolvedAlertFromRow(row, true)
-				result.Alerts = append(result.Alerts, alert)
+				result.Alerts = append(result.Alerts, resolvedAlertFromRow(row, true))
 			}
 			result.Total++
 		}
 		if err := rows.Err(); err != nil {
-			return result, err
+			_ = rows.Close()
+			return err
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if read < chunkSize {
+			result.TotalExact = true
+			return nil
+		}
+		elapsed := time.Since(started)
+		if result.Total > pageEnd && elapsed >= countBudget {
+			return nil
+		}
+		if elapsed >= scanBudget {
+			result.SearchLimited = true
+			return nil
 		}
 	}
-	if query.Fingerprint != "" && result.Total > 1 {
-		result.Total = 1
-	}
-	if err := tx.Commit(); err != nil {
-		return result, fmt.Errorf("commit resolved page read: %w", err)
-	}
-	return result, nil
 }
 
 func (s *Store) beginResolvedPageRead(ctx context.Context) (*sql.Tx, error) {
