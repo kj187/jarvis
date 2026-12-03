@@ -8,6 +8,16 @@ Entries up to and including 1.7.6 were reconstructed from the git history when t
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-03
+
+### Breaking Changes
+
+- No breaking changes.
+
+### Changed
+
+- `appVersion` bumped to `2.1.2`.
+
 ## [2.2.1] - 2026-11-17
 
 ### Breaking Changes
@@ -277,7 +287,8 @@ No breaking changes (first published chart version).
 
 Chart versions 1.0.3–1.0.5 only bumped `appVersion` to the matching app release.
 
-[Unreleased]: https://github.com/kj187/jarvis/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/kj187/jarvis/compare/v2.1.2...HEAD
+[2.2.2]: https://github.com/kj187/jarvis/compare/v2.1.1...v2.1.2
 [2.2.1]: https://github.com/kj187/jarvis/compare/v2.1.0...v2.1.1
 [2.2.0]: https://github.com/kj187/jarvis/compare/v2.0.0...v2.1.0
 [2.1.0]: https://github.com/kj187/jarvis/compare/v1.12.0...v2.0.0

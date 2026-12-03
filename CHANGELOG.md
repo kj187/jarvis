@@ -1,3 +1,31 @@
+<a name="v2.1.2"></a>
+## [v2.1.2](https://github.com/kj187/jarvis/compare/v2.1.1...v2.1.2) (2026-12-03)
+
+### Breaking Changes
+
+No breaking changes.
+
+### Bug Fixes
+
+* **alerts:** stop filtered resolved pages from reading the whole history ([#409](https://github.com/kj187/jarvis/issues/409))
+* **config:** clear the cross-spawn and gorilla/websocket advisories ([#407](https://github.com/kj187/jarvis/issues/407))
+
+### Chores
+
+* **deps:** bump anchore/sbom-action/download-syft from 0.24.3 to 0.24.4 ([#405](https://github.com/kj187/jarvis/issues/405))
+* **deps:** bump github.com/jackc/pgx/v5 from 5.12.0 to 5.13.0 in /backend ([#392](https://github.com/kj187/jarvis/issues/392))
+* **deps:** bump github.com/labstack/echo/v4 from 4.16.3 to 4.16.6 in /backend ([#404](https://github.com/kj187/jarvis/issues/404))
+* **deps:** bump modernc.org/sqlite from 1.62.0 to 1.63.0 in /backend ([#403](https://github.com/kj187/jarvis/issues/403))
+* **deps:** bump vue from 3.5.45 to 3.5.46 in /website in the minor-patch group ([#401](https://github.com/kj187/jarvis/issues/401))
+* **deps:** bump sigstore/cosign-installer from 4.1.3 to 4.1.4 ([#410](https://github.com/kj187/jarvis/issues/410))
+* **deps:** bump the codeql-action group across 1 directory with 4 updates ([#400](https://github.com/kj187/jarvis/issues/400))
+* **deps:** bump ossf/scorecard-action from 2.5.0 to 2.6.0 ([#398](https://github.com/kj187/jarvis/issues/398))
+* **deps:** bump actions/setup-go from 7.0.0 to 7.1.0 ([#395](https://github.com/kj187/jarvis/issues/395))
+* **deps:** bump azure/setup-helm from 5.0.1 to 5.1.0 ([#387](https://github.com/kj187/jarvis/issues/387))
+* **deps:** bump the minor-patch group across 1 directory with 12 updates ([#408](https://github.com/kj187/jarvis/issues/408))
+* **deps:** bump golang.org/x/crypto from 0.58.0 to 0.59.0 in /backend ([#389](https://github.com/kj187/jarvis/issues/389))
+* **deps-dev:** bump [@types](https://github.com/types)/react from 19.3.2 to 19.3.3 in /frontend in the minor-patch group ([#411](https://github.com/kj187/jarvis/issues/411))
+
 <a name="v2.1.1"></a>
 ## [v2.1.1](https://github.com/kj187/jarvis/compare/v2.1.0...v2.1.1) (2026-11-17)
 
