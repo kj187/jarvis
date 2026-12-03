@@ -213,16 +213,31 @@ Record the decision; it drives two later steps (step 10a and step 13).
     gh pr merge release/vX.Y.Z --merge --delete-branch
     git checkout main && git pull origin main
     ```
-17. **Create the annotated tag on the merge commit and push it**. The merge
-    to `main` triggers `chart-release.yml` (`charts/**` changed), but that run
-    **skips** publishing: the image for the new `appVersion` doesn't exist
-    yet (notice in the run summary — expected, not a failure). The tag push
-    triggers `release.yml`, which builds the image first and only then
-    publishes the chart and creates the GitHub Release:
+    In a git worktree `main` is usually checked out elsewhere, so the
+    checkout fails (the merge itself went through) — use
+    `git fetch origin` and the merge commit `origin/main` instead.
+17. **Wait for green CI on the merge commit, then create the annotated tag
+    and push it.** `release.yml` starts with a CI gate that fails unless a
+    successful `ci.yml` push run exists for the tagged commit — and that run
+    only starts with the merge, so tagging right away fails the release:
     ```bash
-    git tag -a vX.Y.Z -m "Release vX.Y.Z"
+    SHA=$(git rev-parse origin/main)   # the merge commit
+    gh run list --workflow ci.yml --commit "$SHA" --event push \
+      --json databaseId,status,conclusion   # wait: completed + success
+    gh run watch <run-id> --exit-status
+    ```
+    The merge to `main` also triggers `chart-release.yml` (`charts/**`
+    changed), but that run **skips** publishing: the image for the new
+    `appVersion` doesn't exist yet (notice in the run summary — expected,
+    not a failure). The tag push triggers `release.yml`, which builds the
+    image first and only then publishes the chart and creates the GitHub
+    Release:
+    ```bash
+    git tag -a vX.Y.Z -m "Release vX.Y.Z" "$SHA"
     git push origin vX.Y.Z
     ```
+    Tag pushed too early anyway (CI gate red)? Wait for the `ci.yml` run,
+    then `gh run rerun <release-run-id> --failed` — no re-tag needed.
 
 ### Phase 4 — Monitor & verify (done-gate)
 
