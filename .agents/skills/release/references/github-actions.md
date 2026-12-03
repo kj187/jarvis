@@ -14,7 +14,9 @@ built.
 API status `identical` or `behind`) and have a successful `ci.yml` push run.
 Otherwise nothing is built, so a tag on an untested or off-main commit never
 yields a signed image. Fix CI (or push the commit through a PR), delete the
-tag, and re-tag. The GitHub Release is created with the job's own
+tag, and re-tag. If CI on the merge commit was merely still running when the
+tag was pushed, re-tagging is not needed: wait for the green `ci.yml` run and
+`gh run rerun <release-run-id> --failed`. The GitHub Release is created with the job's own
 `GITHUB_TOKEN`; there is no PAT.
 
 **Job `build-and-push`:**
