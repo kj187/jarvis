@@ -6,7 +6,4 @@
 # affected code path is provably not taken; remove it as soon as a fix lands
 # (the check warns about entries that no longer match).
 #
-# gorilla/websocket: the weak-PRNG fix exists only as an untagged master
-# commit. Remove this entry once a tagged release contains it.
 
-GO-2026-6278  Weak PRNG for the WebSocket mask key (gorilla/websocket). Only a client masks frames; Jarvis's production code is server-only (internal/ws/hub.go websocket.Upgrader) and never dials, so no mask key is generated outside tests.
