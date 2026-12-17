@@ -215,13 +215,15 @@ Record the decision; it drives two later steps (step 10a and step 13).
     ```
     In a git worktree `main` is usually checked out elsewhere, so the
     checkout fails (the merge itself went through) — use
-    `git fetch origin` and the merge commit `origin/main` instead.
+    `git fetch origin` instead; step 17 does not need a local `main`.
 17. **Wait for green CI on the merge commit, then create the annotated tag
     and push it.** `release.yml` starts with a CI gate that fails unless a
     successful `ci.yml` push run exists for the tagged commit — and that run
     only starts with the merge, so tagging right away fails the release:
     ```bash
-    SHA=$(git rev-parse origin/main)   # the merge commit
+    git fetch origin
+    # the release PR's merge commit, not the tip of main (which may have moved)
+    SHA=$(gh pr view release/vX.Y.Z --json mergeCommit --jq .mergeCommit.oid)
     gh run list --workflow ci.yml --commit "$SHA" --event push \
       --json databaseId,status,conclusion   # wait: completed + success
     gh run watch <run-id> --exit-status
