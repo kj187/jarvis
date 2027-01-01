@@ -27,7 +27,7 @@ instead — and if you just want to see Jarvis working first, the
 ```yaml
 services:
   jarvis:
-    image: ghcr.io/kj187/jarvis:2.1.2
+    image: ghcr.io/kj187/jarvis:2.1.3
     ports:
       - "8080:8080"
     volumes:
