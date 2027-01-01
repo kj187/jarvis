@@ -176,7 +176,7 @@ jobs:
           fi
 
       - name: Upload test results
-        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # ratchet:dorny/test-reporter@v3
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # ratchet:dorny/test-reporter@v3
         if: always()
         with:
           name: Backend Test Results
