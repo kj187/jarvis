@@ -62,6 +62,24 @@ Because those records are retained **forever** by default, also review
 
 ---
 
+## Upgrading from 2.1.2 or earlier
+
+These changes only affect installations on PostgreSQL. They come from the
+database driver (pgx 5.14.0), which fixes three security vulnerabilities.
+
+**`sslmode=verify-ca` without a root certificate now checks the host name.**
+If `JARVIS_DB_DSN` uses `sslmode=verify-ca` and no root certificate is
+configured, the server certificate must also match the host name in the DSN,
+as with `verify-full`. If it does not match, Jarvis can no longer connect to
+the database. Before upgrading, either configure the root certificate of your
+server (`sslrootcert` in the DSN, or `PGSSLROOTCERT`), which keeps the
+previous behavior, or connect with a host name the certificate covers. Other
+`sslmode` values are unchanged.
+
+**PostgreSQL 14 is no longer supported by the driver.** It is tested against
+PostgreSQL 15 through 19. Upgrade a PostgreSQL 14 server before you upgrade
+Jarvis.
+
 ## Upgrading from 2.0.0
 
 The following changes affect your configuration and monitoring.
