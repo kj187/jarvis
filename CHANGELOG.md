@@ -1,3 +1,40 @@
+<a name="v2.1.3"></a>
+## [v2.1.3](https://github.com/kj187/jarvis/compare/v2.1.2...v2.1.3) (2027-01-01)
+
+### Breaking Changes
+
+No breaking changes in Jarvis itself. Two changes in the PostgreSQL driver (pgx 5.14.0) can affect PostgreSQL installations: `sslmode=verify-ca` without a root certificate now also verifies the host name, and PostgreSQL 14 is no longer supported by the driver. See [Upgrade and rollback](docs/upgrade.md#upgrading-from-212-or-earlier).
+
+### Chores
+
+* **deps:** bump minimatch and semver in /frontend ([#445](https://github.com/kj187/jarvis/issues/445))
+* **deps:** bump github.com/jackc/pgx/v5 from 5.13.0 to 5.14.0 in /backend ([#444](https://github.com/kj187/jarvis/issues/444))
+* **deps:** bump codecov/codecov-action from 7.1.1 to 7.2.0 ([#443](https://github.com/kj187/jarvis/issues/443))
+* **deps:** bump dorny/test-reporter from 3.3.1 to 3.3.3 ([#441](https://github.com/kj187/jarvis/issues/441))
+* **deps:** bump golangci/golangci-lint-action from 9.3.0 to 10.0.0 ([#439](https://github.com/kj187/jarvis/issues/439))
+* **deps:** bump vue from 3.5.47 to 3.5.48 in /website in the minor-patch group ([#437](https://github.com/kj187/jarvis/issues/437))
+* **deps:** bump actions/upload-pages-artifact from 5.0.0 to 5.0.1 ([#435](https://github.com/kj187/jarvis/issues/435))
+* **deps:** bump golang.org/x/crypto from 0.61.0 to 0.62.0 in /backend ([#434](https://github.com/kj187/jarvis/issues/434))
+* **deps:** bump the minor-patch group across 1 directory with 15 updates ([#442](https://github.com/kj187/jarvis/issues/442))
+* **deps:** bump the codeql-action group with 4 updates ([#432](https://github.com/kj187/jarvis/issues/432))
+* **deps:** bump golang.org/x/crypto from 0.60.0 to 0.61.0 in /backend ([#423](https://github.com/kj187/jarvis/issues/423))
+* **deps:** bump the minor-patch group across 1 directory with 11 updates ([#426](https://github.com/kj187/jarvis/issues/426))
+* **deps:** bump the codeql-action group across 1 directory with 4 updates ([#427](https://github.com/kj187/jarvis/issues/427))
+* **deps:** bump github.com/coreos/go-oidc/v3 from 3.21.0 to 3.22.0 in /backend ([#422](https://github.com/kj187/jarvis/issues/422))
+* **deps:** bump dorny/test-reporter from 3.2.0 to 3.3.1 ([#424](https://github.com/kj187/jarvis/issues/424))
+* **deps:** bump actions/setup-node from 7.1.0 to 7.2.0 ([#419](https://github.com/kj187/jarvis/issues/419))
+* **deps:** bump modernc.org/sqlite from 1.63.0 to 1.64.0 in /backend ([#417](https://github.com/kj187/jarvis/issues/417))
+* **deps:** bump github.com/golang-jwt/jwt/v5 from 5.3.1 to 5.4.0 in /backend ([#415](https://github.com/kj187/jarvis/issues/415))
+* **deps:** bump vue from 3.5.46 to 3.5.47 in /website in the minor-patch group ([#421](https://github.com/kj187/jarvis/issues/421))
+
+### Documentation
+
+* **release:** wait for green main CI before pushing the release tag ([#413](https://github.com/kj187/jarvis/issues/413))
+
+### Security
+
+* **docker:** update Go to 1.27.5 and golang.org/x/net to 0.64.0 ([#428](https://github.com/kj187/jarvis/issues/428))
+
 <a name="v2.1.2"></a>
 ## [v2.1.2](https://github.com/kj187/jarvis/compare/v2.1.1...v2.1.2) (2026-12-03)
 
