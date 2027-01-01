@@ -47,6 +47,10 @@ JARVIS_DB_DSN=postgres://jarvis:secret@postgres:5432/jarvis?sslmode=require
   certificate) in production. `sslmode=disable` transmits the database
   password in plain text and must never be used outside a local, ephemeral
   test container.
+  `sslmode=verify-ca` without a root certificate also verifies the host name,
+  like `verify-full`; set `sslrootcert` to check only the certificate chain.
+- **Server version**: PostgreSQL 15 or newer. The database driver is tested
+  against PostgreSQL 15 through 19 and no longer supports PostgreSQL 14.
 - **Redaction**: the password in `JARVIS_DB_DSN` is redacted (`db.RedactDSN`)
   before it ever reaches a log line — the raw DSN is never logged.
 - **Connection-pool cap**: `JARVIS_DB_MAX_OPEN_CONNS` (default `10`) caps
